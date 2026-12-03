@@ -1,0 +1,13 @@
+{
+  "port": 8765,
+  "open_browser": true,
+  "feishu": {
+    "enabled": true,
+    "identity": "user",
+    "base_name": "短视频审片意见",
+    "table_name": "审片意见",
+    "base_token": "",
+    "table_id": "",
+    "url": ""
+  }
+}

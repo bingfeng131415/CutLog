@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>CutLog</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/web/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">CutLog</div>
+  <div class="session">
+    <label>视频名<input id="videoName" spellcheck="false" placeholder="—"></label>
+    <label class="ver">版本<input id="version" spellcheck="false" placeholder="v1"></label>
+    <label class="proj">工程目录<input id="projectDir" readonly placeholder="未设置（Agent 改片要用）"><button id="btnPickDir" class="btn small-text">选择</button></label>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnPick" class="btn">选择视频</button>
+  <a id="feishuChip" class="chip" target="_blank" rel="noopener">飞书：检查中…</a>
+  <button id="btnHelp" class="btn ghost" title="快捷键">?</button>
+  <button id="btnQuit" class="btn ghost" title="关掉 CutLog 的后台服务（意见都已保存）">退出</button>
+</header>
+
+<main class="layout">
+  <section class="player">
+    <div id="stage" class="stage">
+      <video id="video" playsinline preload="auto"></video>
+      <canvas id="draw" class="hidden"></canvas>
+
+      <div id="toolbar" class="toolbar hidden">
+        <div class="group" id="tools">
+          <button data-tool="ellipse" title="椭圆圈 (E)"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="9" ry="6.5"/></svg></button>
+          <button data-tool="rect" title="方框 (R)"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1"/></svg></button>
+          <button data-tool="arrow" title="箭头 (A)"><svg viewBox="0 0 24 24"><path d="M5 19 L18 6 M10 6 H18 V14"/></svg></button>
+          <button data-tool="pen" title="画笔 (P)"><svg viewBox="0 0 24 24"><path d="M4 18 C8 10, 11 20, 14 12 S 19 8, 20 6"/></svg></button>
+        </div>
+        <div class="group" id="colors">
+          <button data-color="#ff2d2d" style="--c:#ff2d2d" title="红"></button>
+          <button data-color="#ffd400" style="--c:#ffd400" title="黄"></button>
+          <button data-color="#22d36b" style="--c:#22d36b" title="绿"></button>
+          <button data-color="#2f8cff" style="--c:#2f8cff" title="蓝"></button>
+          <button data-color="#ffffff" style="--c:#ffffff" title="白"></button>
+        </div>
+        <div class="group" id="widths">
+          <button data-width="3" title="细"><i style="--w:2px"></i></button>
+          <button data-width="5" title="中"><i style="--w:4px"></i></button>
+          <button data-width="8" title="粗"><i style="--w:7px"></i></button>
+        </div>
+        <div class="group">
+          <button id="btnUndo" title="撤销 (⌘Z)">撤销</button>
+          <button id="btnClear" title="清空">清空</button>
+        </div>
+        <div class="frameinfo" id="frameInfo"></div>
+      </div>
+
+      <div id="empty" class="empty">
+        <div class="drop">
+          <div class="big">拖入视频</div>
+          <div>或 <button id="btnPick2" class="btn primary">选择视频</button></div>
+          <div class="keys">
+            <span><kbd>空格</kbd> 播放/暂停</span>
+            <span><kbd>M</kbd> 记意见</span>
+            <span><kbd>I</kbd><kbd>O</kbd> 标片段</span>
+            <span><kbd>G</kbd> 全局意见</span>
+          </div>
+        </div>
+      </div>
+      <div id="dropHint" class="drophint hidden">松手打开视频</div>
+    </div>
+
+    <div class="timeline" id="timeline">
+      <div class="track">
+        <div class="range" id="tlRange"></div>
+        <div class="played" id="tlPlayed"></div>
+        <div class="markers" id="tlMarkers"></div>
+        <div class="head" id="tlHead"></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="btnPlay" class="btn icon" title="播放/暂停 (空格)">▶</button>
+      <button id="btnPrevF" class="btn icon small" title="上一帧 (,)">‹</button>
+      <button id="btnNextF" class="btn icon small" title="下一帧 (.)">›</button>
+      <span class="time"><b id="tCur">00:00.00</b> / <span id="tDur">00:00.00</span></span>
+      <span class="inout" id="inout"></span>
+      <div class="spacer"></div>
+      <select id="speed" title="播放速度">
+        <option value="0.5">0.5×</option><option value="0.75">0.75×</option>
+        <option value="1" selected>1×</option><option value="1.25">1.25×</option>
+        <option value="1.5">1.5×</option><option value="2">2×</option>
+      </select>
+      <button id="btnMute" class="btn icon small" title="静音">🔊</button>
+      <button id="btnMark" class="btn primary" title="记意见 (M)">记意见 M</button>
+      <button id="btnGlobal" class="btn" title="全局意见 (G)">全局 G</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div id="composer" class="composer hidden">
+      <div id="cTitle" class="ctitle hidden">编辑意见</div>
+      <div class="crow">
+        <div class="seg" id="scopeSeg">
+          <button data-v="单点">单点</button><button data-v="片段">片段</button><button data-v="全局">全局</button>
+        </div>
+        <span id="cTime" class="ctime"></span>
+      </div>
+      <div id="segEdit" class="segedit hidden">
+        <label>起 <input id="segA" spellcheck="false"></label>
+        <label>止 <input id="segB" spellcheck="false"></label>
+        <span class="muted">拖时间线调起止，或直接改时间</span>
+      </div>
+      <div class="chips" id="catChips"></div>
+      <div class="chips" id="priChips"></div>
+      <textarea id="cText" placeholder="写下意见…  ⌘↩ 保存 · Esc 取消"></textarea>
+      <div class="crow end">
+        <button id="cCancel" class="btn ghost">取消</button>
+        <button id="cSave" class="btn primary">保存 ⌘↩</button>
+      </div>
+    </div>
+
+    <div class="listhead">
+      <span>本次意见 <b id="count">0</b></span>
+      <span id="syncSummary" class="muted"></span>
+      <span class="spacer"></span>
+      <button id="btnPreview" class="btn ghost small-text" title="在新标签页预览审片报告">预览</button>
+      <button id="btnPdf" class="btn small-text" title="导出 PDF 审片报告">导出 PDF</button>
+    </div>
+    <div id="roundBar" class="roundbar hidden"></div>
+    <div id="list" class="list"><div class="muted pad">还没有意见。按 <kbd>M</kbd> 开始。</div></div>
+  </aside>
+</main>
+
+<div id="lightbox" class="lightbox hidden"><img id="lbImg"></div>
+
+<div id="help" class="modal hidden">
+  <div class="card">
+    <h3>快捷键</h3>
+    <table>
+      <tr><td><kbd>空格</kbd></td><td>播放 / 暂停</td></tr>
+      <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>后退 / 前进 1 秒（<kbd>⇧</kbd> 5 秒）</td></tr>
+      <tr><td><kbd>,</kbd> <kbd>.</kbd></td><td>上一帧 / 下一帧</td></tr>
+      <tr><td><kbd>M</kbd></td><td>记意见：暂停并定格当前帧（已标 I/O 时默认片段）</td></tr>
+      <tr><td><kbd>I</kbd> <kbd>O</kbd></td><td>标片段起点 / 终点，<kbd>X</kbd> 清除</td></tr>
+      <tr><td><kbd>G</kbd></td><td>全局意见（不暂停、不截图）</td></tr>
+      <tr><td><kbd>E</kbd> <kbd>R</kbd> <kbd>A</kbd> <kbd>P</kbd></td><td>椭圆 / 方框 / 箭头 / 画笔（输入框外）</td></tr>
+      <tr><td><kbd>⌘Z</kbd></td><td>撤销一笔（输入框外）</td></tr>
+      <tr><td><kbd>⌘↩</kbd></td><td>保存意见</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>取消</td></tr>
+    </table>
+    <button class="btn" id="helpClose">知道了</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/web/app.js"></script>
+</body>
+</html>
